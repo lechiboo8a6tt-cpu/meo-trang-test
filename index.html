@@ -14,23 +14,10 @@
   #scene {
     position: fixed; inset: 0; width: 100%; height: 100%; display: block;
   }
-  #starIntro {
-    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
-    z-index: 30; touch-action: none;
-  }
-  #skipHint {
-    position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: max(16px, env(safe-area-inset-bottom)); z-index: 31;
-    color: rgba(234,246,255,.88); font-family: -apple-system, "Segoe UI", Arial, sans-serif;
-    font-size: 13px; letter-spacing: .02em; pointer-events: none;
-    text-shadow: 0 1px 8px rgba(0,0,0,.8); transition: opacity .4s ease;
-  }
 </style>
 </head>
 <body>
 <canvas id="scene"></canvas>
-<canvas id="starIntro"></canvas>
-<div id="skipHint">Chạm để vào cảnh mèo trăng</div>
 
 <script>
 (function () {
@@ -288,23 +275,12 @@
     });
   }
 
-  // Wide stepped clouds matching the reference photo's upper-right cloud + wisps.
-  // p = silhouette profile (0 classic, 1 wide/flat, 2 puffy); many layers across the sky.
+  // Wide stepped clouds matching the reference photo's upper-right cloud + wisps
   clouds = [
-    { x: 118, y: 12, s: 1.08, sp: 0.75, p: 0, main: true },
-    { x: 18,  y: 7,  s: 0.62, sp: 0.65, p: 1 },
-    { x: 72,  y: 8,  s: 0.52, sp: 0.85, p: 2 },
-    { x: 52,  y: 19, s: 0.42, sp: 1.15, p: 0 },
-    { x: 148, y: 20, s: 0.48, sp: 1.00, p: 1 },
-    { x: -8,  y: 26, s: 0.45, sp: 0.80, p: 2 },
-    { x: 96,  y: 25, s: 0.70, sp: 0.60, p: 1 },
-    { x: 138, y: 31, s: 0.56, sp: 1.05, p: 0 },
-    { x: 34,  y: 38, s: 0.58, sp: 0.95, p: 2 },
-    { x: 162, y: 40, s: 0.55, sp: 0.90, p: 0 },
-    { x: 84,  y: 42, s: 0.44, sp: 1.25, p: 1 },
-    { x: 16,  y: 45, s: 0.36, sp: 0.90, p: 2 },
-    { x: 126, y: 48, s: 0.42, sp: 1.15, p: 0 },
-    { x: 64,  y: 50, s: 0.38, sp: 1.35, p: 1 }
+    { x: 118, y: 12, s: 1.08, sp: 0.75, main: true },
+    { x: 138, y: 31, s: 0.56, sp: 1.05, main: false },
+    { x: 84,  y: 42, s: 0.44, sp: 1.25, main: false },
+    { x: 16,  y: 45, s: 0.36, sp: 0.90, main: false }
   ];
 
   // Christmas tree ornaments & garland
@@ -392,16 +368,16 @@
   }
 
   function drawClouds(now) {
-    // Three data-driven stepped silhouettes so the extra clouds do not all look cloned:
-    // 0 = classic reference cloud, 1 = wider/flatter bank, 2 = puffier/taller stack.
-    var profiles = [
-      [[0, 22, 0], [1.8, 34, 0], [3.6, 43, 1], [5.4, 48, 1], [7.2, 44, 2], [9.0, 32, 3]],
-      [[0, 28, 0], [1.6, 42, 0], [3.2, 52, 1], [4.8, 55, 1], [6.4, 48, 2], [8.0, 34, 3]],
-      [[0, 16, 0], [1.8, 28, 0], [3.6, 38, 1], [5.4, 34, 1], [7.2, 40, 2], [9.0, 26, 3]]
+    var bands = [
+      [0,  22, 0],
+      [1.8, 34, 0],
+      [3.6, 43, 1],
+      [5.4, 48, 1],
+      [7.2, 44, 2],
+      [9.0, 32, 3]
     ];
     for (var ci = 0; ci < clouds.length; ci++) {
       var cl = clouds[ci];
-      var bands = profiles[(cl.p || 0) % profiles.length];
       var cx = ((cl.x + now * 0.001 * cl.sp + 70) % 300) - 70;
       for (var bi = 0; bi < bands.length; bi++) {
         var b = bands[bi];
@@ -905,223 +881,6 @@
 
   requestAnimationFrame(frame);
 })();
-</script>
-
-<script>
-  // ---- Star transition: particle Christmas tree (like giang-sinh) -> ASCII meo-trang scene ----
-  // Timeline: 0-1.4s tree forms | 1.4-2.1s dots swirl out & star swells
-  //           1.95-2.6s star flash | 2.6-3.4s flash layer fades, revealing the scene below.
-  (function () {
-    var cv = document.getElementById('starIntro');
-    var hint = document.getElementById('skipHint');
-    if (!cv) return;
-    var ctx = cv.getContext('2d');
-
-    var W = 0, H = 0, CX = 0, topY = 0, treeH = 0, maxR = 0, starY = 0;
-    var GREENS = ['#2fae5f', '#43c465', '#1e7d6b', '#63d98a', '#178a5c'];
-    var ORN_COLS = ['#ff4757', '#ffd76a', '#e8f6ff', '#ff8fab', '#ff5964'];
-    var dots = [], orns = [], sparkles = [], snow = [];
-    var i;
-
-    for (i = 0; i < 2600; i++) {
-      dots.push({
-        h: Math.pow(Math.random(), 0.85), a: Math.random() * Math.PI * 2,
-        rf: 0.35 + Math.random() * 0.9, size: 0.7 + Math.random() * 1.2,
-        col: Math.random() < 0.12 ? '#eafff3' : GREENS[(Math.random() * GREENS.length) | 0],
-        ph: Math.random() * Math.PI * 2, tw: 0.6 + Math.random() * 1.4
-      });
-    }
-    for (i = 0; i < 42; i++) {
-      orns.push({
-        h: 0.12 + Math.random() * 0.84, a: Math.random() * Math.PI * 2,
-        col: ORN_COLS[(Math.random() * ORN_COLS.length) | 0],
-        ph: Math.random() * Math.PI * 2
-      });
-    }
-    for (i = 0; i < 26; i++) {
-      sparkles.push({ a: Math.random() * Math.PI * 2, r: 26 + Math.random() * 46, sp: 0.0004 + Math.random() * 0.0009, ph: Math.random() * Math.PI * 2 });
-    }
-    for (i = 0; i < 140; i++) {
-      snow.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2, vy: 0.008 + Math.random() * 0.02, ph: Math.random() * Math.PI * 2 });
-    }
-
-    function resize() {
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = window.innerWidth || document.documentElement.clientWidth || 390;
-      H = window.innerHeight || document.documentElement.clientHeight || 700;
-      cv.width = Math.round(W * dpr);
-      cv.height = Math.round(H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      CX = W / 2;
-      treeH = Math.min(H * 0.72, W * 1.25, 760);
-      maxR = Math.min(W, H) * 0.44;
-      topY = H * 0.14;
-      starY = topY - 10;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
-    function easeOut(v) { return 1 - (1 - v) * (1 - v) * (1 - v); }
-    function radiusAt(h) { return maxR * (0.10 + 0.90 * h); }
-
-    var start = performance.now();
-    var lastT = start;
-    var skipped = false;
-    var done = false;
-
-    function finish() {
-      if (done) return;
-      done = true;
-      if (cv.parentNode) cv.parentNode.removeChild(cv);
-      if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
-    }
-
-    cv.addEventListener('pointerdown', function () {
-      if (!skipped) { skipped = true; start = performance.now() - 1950; }
-    });
-
-    function frame(now) {
-      var t = now - start;
-      if (t >= 3400) { finish(); return; }
-      requestAnimationFrame(frame);
-      var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-
-      var form = easeOut(clamp01(t / 1400));
-      var burst01 = clamp01((t - 1400) / 700);
-      var burst = burst01 * burst01;
-      var flash01 = clamp01((t - 1950) / 650);
-      var reveal = clamp01((t - 2600) / 800);
-      cv.style.opacity = String(1 - reveal);
-      if (hint) hint.style.opacity = t < 1800 ? '0.85' : '0';
-
-      ctx.clearRect(0, 0, W, H);
-      var bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, '#12303a'); bg.addColorStop(0.55, '#0a1c2c'); bg.addColorStop(1, '#050d18');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      // falling snow (shared language with the ASCII scene revealed underneath)
-      ctx.fillStyle = '#ffffff';
-      for (i = 0; i < snow.length; i++) {
-        var s = snow[i];
-        s.y += s.vy * dt * (1 + burst * 1.5);
-        s.x += Math.sin(now * 0.0006 + s.ph) * 0.00035;
-        if (s.y > 1.02) { s.y = -0.02; s.x = Math.random(); }
-        ctx.globalAlpha = 0.55;
-        ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // snowy ground mound
-      var baseY = H * 0.82;
-      ctx.beginPath();
-      ctx.moveTo(-10, H + 10);
-      ctx.lineTo(-10, baseY + Math.sin(0.4) * 12);
-      for (var x = -10; x <= W + 40; x += 40) ctx.lineTo(x, baseY + Math.sin(x * 0.004 + 0.6) * 9);
-      ctx.lineTo(W + 10, H + 10); ctx.closePath();
-      var sg = ctx.createLinearGradient(0, baseY, 0, H);
-      sg.addColorStop(0, '#f4fafd'); sg.addColorStop(1, '#cfe0ea');
-      ctx.fillStyle = sg; ctx.fill();
-
-      // tree particles: swirl in, hold briefly, then burst outward into the flash
-      ctx.globalCompositeOperation = 'lighter';
-      for (i = 0; i < dots.length; i++) {
-        var d = dots[i];
-        var spin = now * 0.00035 + (1 - form) * (2.2 + d.rf * 1.5) + burst * 2.4 * (1.3 - d.h * 0.5);
-        var ang = d.a + spin;
-        var rad = radiusAt(d.h) * d.rf * (0.55 + 0.45 * form) * (1 + burst * 0.45);
-        var front = 0.55 + 0.45 * Math.sin(ang);
-        ctx.globalAlpha = (0.25 + 0.75 * form) * (1 - burst * 0.8) * front * (0.75 + 0.25 * Math.sin(now * 0.002 * d.tw + d.ph));
-        ctx.fillStyle = d.col;
-        ctx.fillRect(CX + Math.cos(ang) * rad - d.size / 2, topY + d.h * treeH - d.size / 2, d.size, d.size);
-      }
-      // spiral garland, mostly on the front face
-      for (i = 0; i <= 150; i++) {
-        var gt = i / 150;
-        var ga = gt * Math.PI * 12 + now * 0.0005 + burst * 2;
-        if (Math.sin(ga) < -0.15) continue;
-        var tw = 0.5 + 0.5 * Math.sin(now * 0.004 + i * 0.65);
-        if (tw < 0.25) continue;
-        ctx.globalAlpha = tw * (1 - burst * 0.8);
-        ctx.fillStyle = i % 3 === 0 ? '#ffffff' : '#ffca7a';
-        ctx.fillRect(CX + Math.cos(ga) * radiusAt(gt) * 0.92 * (1 + burst * 0.4) - 1, topY + gt * treeH - 1, 2, 2);
-      }
-      ctx.globalCompositeOperation = 'source-over';
-      // ornaments ride the same spin as the foliage
-      for (i = 0; i < orns.length; i++) {
-        var o = orns[i];
-        var oa = o.a + now * 0.00035 + (1 - form) * 3 + burst * 2;
-        var ox = CX + Math.cos(oa) * radiusAt(o.h) * 0.8 * (0.55 + 0.45 * form);
-        ctx.globalAlpha = (0.4 + 0.6 * (0.5 + 0.5 * Math.sin(now * 0.0032 + o.ph))) * (1 - burst * 0.8);
-        ctx.fillStyle = o.col;
-        ctx.beginPath(); ctx.arc(ox, topY + o.h * treeH, 2.4, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // --- the star: glow + rotating rays + orbiting sparkles + four-point core ---
-      var pulse = 1 + 0.12 * Math.sin(now * 0.004);
-      var pulse2 = 1 + 0.18 * Math.sin(now * 0.0027 + 1.2);
-      var grow = 1 + burst * 1.4 + flash01 * 1.2;
-      var R = 26 * pulse * grow;
-      var glow = ctx.createRadialGradient(CX, starY, 0, CX, starY, 72 * pulse2 * (1 + burst * 0.5 + flash01 * 0.8));
-      glow.addColorStop(0, 'rgba(255,244,214,0.85)');
-      glow.addColorStop(0.35, 'rgba(255,200,100,0.30)');
-      glow.addColorStop(1, 'rgba(255,200,100,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(CX, starY, 72 * pulse2 * (1 + burst * 0.5 + flash01 * 0.8), 0, Math.PI * 2); ctx.fill();
-
-      ctx.globalAlpha = 0.45 + 0.25 * Math.sin(now * 0.003);
-      for (i = 0; i < 4; i++) {
-        ctx.save();
-        ctx.translate(CX, starY);
-        ctx.rotate(i * Math.PI / 2 + now * 0.00035 + burst * 1.5);
-        var rg = ctx.createLinearGradient(0, 0, 78 * pulse * grow, 0);
-        rg.addColorStop(0, 'rgba(255,240,200,0.8)');
-        rg.addColorStop(1, 'rgba(255,240,200,0)');
-        ctx.fillStyle = rg;
-        ctx.fillRect(0, -1.3, 78 * pulse * grow, 2.6);
-        ctx.restore();
-      }
-      ctx.globalAlpha = 1;
-
-      ctx.fillStyle = '#ffe9a8';
-      for (i = 0; i < sparkles.length; i++) {
-        var sp = sparkles[i];
-        var aa = sp.a + now * sp.sp * (1 + burst * 2);
-        var rr = sp.r * (0.85 + 0.3 * Math.sin(now * 0.002 + sp.ph)) * (1 + burst * 0.8 + flash01);
-        ctx.globalAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now * 0.005 + sp.ph * 3));
-        ctx.fillRect(CX + Math.cos(aa) * rr - 1.4, starY + Math.sin(aa) * rr * 0.72 - 1.4, 2.8, 2.8);
-      }
-      ctx.globalAlpha = 1;
-
-      ctx.save();
-      ctx.shadowColor = '#ffb347';
-      ctx.shadowBlur = 22;
-      ctx.beginPath();
-      ctx.moveTo(CX, starY - R);
-      ctx.quadraticCurveTo(CX, starY, CX + R, starY);
-      ctx.quadraticCurveTo(CX, starY, CX, starY + R);
-      ctx.quadraticCurveTo(CX, starY, CX - R, starY);
-      ctx.quadraticCurveTo(CX, starY, CX, starY - R);
-      ctx.closePath();
-      ctx.fillStyle = '#fff3c4';
-      ctx.fill();
-      ctx.restore();
-
-      // flash: the frame whites out around the star, hiding the particle -> ASCII style switch
-      if (flash01 > 0) {
-        var fa = Math.sin(Math.PI * Math.min(1, flash01));
-        var fg = ctx.createRadialGradient(CX, starY, 0, CX, starY, Math.max(W, H) * 0.9);
-        fg.addColorStop(0, 'rgba(255,246,214,' + fa + ')');
-        fg.addColorStop(0.4, 'rgba(255,214,140,' + (fa * 0.55) + ')');
-        fg.addColorStop(1, 'rgba(255,190,90,0)');
-        ctx.fillStyle = fg;
-        ctx.fillRect(0, 0, W, H);
-      }
-    }
-    requestAnimationFrame(frame);
-  })();
 </script>
 </body>
 </html>
